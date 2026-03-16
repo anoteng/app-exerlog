@@ -1,0 +1,15 @@
+package eu.exerlog.app.data.local.entity
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+
+@Entity(tableName = "exercises")
+data class ExerciseEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val description: String?,
+    val categoryId: String,
+    val categoryName: String,
+    val isGlobal: Boolean,
+    val progressiveOverloadDefault: Boolean
+)

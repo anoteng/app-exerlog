@@ -1,0 +1,29 @@
+# Gradle
+.gradle/
+build/
+**/build/
+
+# Local config (contains SDK path — machine-specific)
+local.properties
+
+# Android Studio / IntelliJ
+*.iml
+.idea/
+*.hprof
+
+# Kotlin
+.kotlin/
+
+# APK/AAB output
+*.apk
+*.aab
+
+# Keystore files — never commit signing keys
+*.jks
+*.keystore
+
+# Proguard
+proguard/
+
+# Google Services (contains API keys if present)
+google-services.json

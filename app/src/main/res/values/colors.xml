@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Primary -->
+    <color name="colorPrimary">#2563eb</color>
+    <color name="colorPrimaryDark">#1d4ed8</color>
+
+    <!-- Semantic -->
+    <color name="colorSuccess">#16a34a</color>
+    <color name="colorDanger">#dc2626</color>
+    <color name="colorWarning">#d97706</color>
+
+    <!-- Light surface / background -->
+    <color name="colorBackground">#f8fafc</color>
+    <color name="colorSurface">#ffffff</color>
+    <color name="colorSurfaceRaised">#f1f5f9</color>
+    <color name="colorBorder">#e2e8f0</color>
+
+    <!-- Light text -->
+    <color name="colorText">#1e293b</color>
+    <color name="colorTextSecondary">#64748b</color>
+    <color name="colorTextMuted">#94a3b8</color>
+
+    <!-- Dark surface / background -->
+    <color name="colorBackgroundDark">#0f172a</color>
+    <color name="colorSurfaceDark">#1e293b</color>
+    <color name="colorSurfaceRaisedDark">#334155</color>
+    <color name="colorBorderDark">#334155</color>
+
+    <!-- Dark text -->
+    <color name="colorTextDark">#f1f5f9</color>
+    <color name="colorTextSecondaryDark">#cbd5e1</color>
+</resources>
