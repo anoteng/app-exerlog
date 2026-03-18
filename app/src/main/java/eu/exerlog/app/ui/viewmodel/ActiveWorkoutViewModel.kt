@@ -7,9 +7,13 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import eu.exerlog.app.data.local.dao.WorkoutSetDao
 import eu.exerlog.app.data.local.entity.ExerciseEntity
 import eu.exerlog.app.data.local.entity.WorkoutSetEntity
+import eu.exerlog.app.data.network.dto.ProgrammeExerciseDto
+import com.squareup.moshi.Moshi
+import com.squareup.moshi.Types
 import eu.exerlog.app.data.network.dto.AddSetRequest
 import eu.exerlog.app.data.network.dto.UpdateSetRequest
 import eu.exerlog.app.data.repository.ExerciseRepository
+import eu.exerlog.app.data.repository.ProgrammeRepository
 import eu.exerlog.app.data.repository.WorkoutRepository
 import kotlinx.coroutines.flow.first
 import eu.exerlog.app.util.DateUtils
@@ -64,6 +68,8 @@ class ActiveWorkoutViewModel @Inject constructor(
     private val workoutRepository: WorkoutRepository,
     private val workoutSetDao: WorkoutSetDao,
     private val exerciseRepository: ExerciseRepository,
+    private val programmeRepository: ProgrammeRepository,
+    private val moshi: Moshi,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -93,7 +99,7 @@ class ActiveWorkoutViewModel @Inject constructor(
             val entity = workoutRepository.getWorkout(workoutId)
             if (entity != null) {
                 val existingSets = workoutSetDao.getByWorkoutId(workoutId).first()
-                val blocks = existingSets
+                val unsortedBlocks = existingSets
                     .groupBy { it.exerciseId to it.exerciseName }
                     .map { (key, sets) ->
                         ExerciseBlock(
@@ -102,6 +108,16 @@ class ActiveWorkoutViewModel @Inject constructor(
                             sets = sets.sortedBy { it.setNumber }.map { it.toUiModel() }
                         )
                     }
+                val blocks = if (entity.programmeId != null) {
+                    val programme = programmeRepository.getProgramme(entity.programmeId)
+                    if (programme != null) {
+                        val exercisesType = Types.newParameterizedType(List::class.java, ProgrammeExerciseDto::class.java)
+                        val adapter = moshi.adapter<List<ProgrammeExerciseDto>>(exercisesType)
+                        val programmeExercises = try { adapter.fromJson(programme.exercisesJson) ?: emptyList() } catch (_: Exception) { emptyList() }
+                        val orderMap = programmeExercises.associate { it.exerciseId to it.orderIndex }
+                        unsortedBlocks.sortedBy { orderMap[it.exerciseId] ?: Int.MAX_VALUE }
+                    } else unsortedBlocks
+                } else unsortedBlocks
                 _workoutState.update { state ->
                     state.copy(
                         workoutId = entity.id,

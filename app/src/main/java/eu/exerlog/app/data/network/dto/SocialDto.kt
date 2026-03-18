@@ -4,26 +4,19 @@ import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 
 @JsonClass(generateAdapter = true)
-data class FriendDto(
+data class FriendshipDto(
     @Json(name = "id") val id: String,
-    @Json(name = "user_id") val userId: String,
-    @Json(name = "display_name") val displayName: String,
-    @Json(name = "email") val email: String,
-    @Json(name = "since") val since: String
+    @Json(name = "requester_id") val requesterId: String,
+    @Json(name = "addressee_id") val addresseeId: String,
+    @Json(name = "status") val status: String,
+    @Json(name = "created_at") val createdAt: String,
+    @Json(name = "friend_display_name") val friendDisplayName: String?,
+    @Json(name = "friend_email") val friendEmail: String?
 )
 
 @JsonClass(generateAdapter = true)
-data class FriendRequestDto(
-    @Json(name = "id") val id: String,
-    @Json(name = "from_user_id") val fromUserId: String,
-    @Json(name = "from_display_name") val fromDisplayName: String,
-    @Json(name = "from_email") val fromEmail: String,
-    @Json(name = "created_at") val createdAt: String
-)
-
-@JsonClass(generateAdapter = true)
-data class SendFriendRequestRequest(
-    @Json(name = "target_user_id") val targetUserId: String
+data class SendFriendRequestBody(
+    @Json(name = "email") val email: String
 )
 
 @JsonClass(generateAdapter = true)

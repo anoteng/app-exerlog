@@ -85,7 +85,7 @@ class ProgrammeDetailViewModel @Inject constructor(
     fun getExercises(programme: ProgrammeEntity): List<ProgrammeExerciseDto> {
         val type = Types.newParameterizedType(List::class.java, ProgrammeExerciseDto::class.java)
         val adapter = moshi.adapter<List<ProgrammeExerciseDto>>(type)
-        return try { adapter.fromJson(programme.exercisesJson) ?: emptyList() }
+        return try { (adapter.fromJson(programme.exercisesJson) ?: emptyList()).sortedBy { it.orderIndex } }
         catch (_: Exception) { emptyList() }
     }
 }

@@ -67,11 +67,17 @@ class WorkoutListViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     init {
-        viewModelScope.launch { workoutRepository.refreshWorkouts() }
+        viewModelScope.launch {
+            workoutRepository.refreshWorkouts()
+            programmeRepository.refreshProgrammes()
+        }
     }
 
     fun refresh() {
-        viewModelScope.launch { workoutRepository.refreshWorkouts() }
+        viewModelScope.launch {
+            workoutRepository.refreshWorkouts()
+            programmeRepository.refreshProgrammes()
+        }
     }
 
     fun startFreeWorkout(onStarted: (String) -> Unit) {

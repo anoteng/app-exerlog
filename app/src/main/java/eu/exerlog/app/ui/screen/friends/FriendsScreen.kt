@@ -40,9 +40,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import eu.exerlog.app.data.network.ApiService
-import eu.exerlog.app.data.network.dto.FriendDto
-import eu.exerlog.app.data.network.dto.FriendRequestDto
-import eu.exerlog.app.data.network.dto.SendFriendRequestRequest
+import eu.exerlog.app.data.network.dto.FriendshipDto
+import eu.exerlog.app.data.network.dto.SendFriendRequestBody
 import eu.exerlog.app.data.network.dto.UserSearchResultDto
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -55,11 +54,11 @@ class FriendsViewModel @Inject constructor(
     private val apiService: ApiService
 ) : ViewModel() {
 
-    private val _friends = MutableStateFlow<List<FriendDto>>(emptyList())
-    val friends: StateFlow<List<FriendDto>> = _friends.asStateFlow()
+    private val _friends = MutableStateFlow<List<FriendshipDto>>(emptyList())
+    val friends: StateFlow<List<FriendshipDto>> = _friends.asStateFlow()
 
-    private val _requests = MutableStateFlow<List<FriendRequestDto>>(emptyList())
-    val requests: StateFlow<List<FriendRequestDto>> = _requests.asStateFlow()
+    private val _requests = MutableStateFlow<List<FriendshipDto>>(emptyList())
+    val requests: StateFlow<List<FriendshipDto>> = _requests.asStateFlow()
 
     private val _searchResults = MutableStateFlow<List<UserSearchResultDto>>(emptyList())
     val searchResults: StateFlow<List<UserSearchResultDto>> = _searchResults.asStateFlow()
@@ -81,9 +80,9 @@ class FriendsViewModel @Inject constructor(
         }
     }
 
-    fun sendFriendRequest(userId: String) {
+    fun sendFriendRequest(email: String) {
         viewModelScope.launch {
-            try { apiService.sendFriendRequest(SendFriendRequestRequest(userId)) } catch (_: Exception) {}
+            try { apiService.sendFriendRequest(SendFriendRequestBody(email)) } catch (_: Exception) {}
         }
     }
 
@@ -134,7 +133,6 @@ fun FriendsScreen(viewModel: FriendsViewModel = hiltViewModel()) {
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Add friend section
             item {
                 Spacer(Modifier.height(8.dp))
                 Text("Add Friend", style = MaterialTheme.typography.titleMedium)
@@ -158,7 +156,7 @@ fun FriendsScreen(viewModel: FriendsViewModel = hiltViewModel()) {
 
             if (searchResults.isNotEmpty()) {
                 item { Text("Results", style = MaterialTheme.typography.labelMedium) }
-                items(searchResults) { user: UserSearchResultDto ->
+                items(searchResults) { result ->
                     Card(modifier = Modifier.fillMaxWidth(),
                         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
                         Row(
@@ -166,11 +164,11 @@ fun FriendsScreen(viewModel: FriendsViewModel = hiltViewModel()) {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(user.displayName, style = MaterialTheme.typography.bodyMedium)
-                                Text(user.email, style = MaterialTheme.typography.bodySmall,
+                                Text(result.displayName, style = MaterialTheme.typography.bodyMedium)
+                                Text(result.email, style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            IconButton(onClick = { viewModel.sendFriendRequest(user.id) }) {
+                            IconButton(onClick = { viewModel.sendFriendRequest(result.email) }) {
                                 Icon(Icons.Default.PersonAdd, contentDescription = "Add friend")
                             }
                         }
@@ -178,14 +176,13 @@ fun FriendsScreen(viewModel: FriendsViewModel = hiltViewModel()) {
                 }
             }
 
-            // Pending requests
             if (requests.isNotEmpty()) {
                 item {
                     HorizontalDivider()
                     Text("Pending Requests", style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.padding(vertical = 8.dp))
                 }
-                items(requests, key = { request: FriendRequestDto -> request.id }) { request: FriendRequestDto ->
+                items(requests, key = { it.id }) { request ->
                     Card(modifier = Modifier.fillMaxWidth(),
                         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
                         Row(
@@ -193,20 +190,17 @@ fun FriendsScreen(viewModel: FriendsViewModel = hiltViewModel()) {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(request.fromDisplayName, style = MaterialTheme.typography.bodyMedium)
-                                Text(request.fromEmail, style = MaterialTheme.typography.bodySmall,
+                                Text(request.friendDisplayName ?: "Unknown", style = MaterialTheme.typography.bodyMedium)
+                                Text(request.friendEmail ?: "", style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Button(onClick = { viewModel.acceptRequest(request.id) }) { Text("Accept") }
-                            OutlinedButton(onClick = { viewModel.declineRequest(request.id) }) {
-                                Text("Decline")
-                            }
+                            OutlinedButton(onClick = { viewModel.declineRequest(request.id) }) { Text("Decline") }
                         }
                     }
                 }
             }
 
-            // Friends list
             item {
                 HorizontalDivider()
                 Text("Friends", style = MaterialTheme.typography.titleMedium,
@@ -218,7 +212,7 @@ fun FriendsScreen(viewModel: FriendsViewModel = hiltViewModel()) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
-                items(friends, key = { friend: FriendDto -> friend.id }) { friend: FriendDto ->
+                items(friends, key = { it.id }) { friend ->
                     Card(modifier = Modifier.fillMaxWidth(),
                         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
                         Row(
@@ -226,8 +220,8 @@ fun FriendsScreen(viewModel: FriendsViewModel = hiltViewModel()) {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(friend.displayName, style = MaterialTheme.typography.bodyMedium)
-                                Text(friend.email, style = MaterialTheme.typography.bodySmall,
+                                Text(friend.friendDisplayName ?: "Unknown", style = MaterialTheme.typography.bodyMedium)
+                                Text(friend.friendEmail ?: "", style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             IconButton(onClick = { viewModel.removeFriend(friend.id) }) {

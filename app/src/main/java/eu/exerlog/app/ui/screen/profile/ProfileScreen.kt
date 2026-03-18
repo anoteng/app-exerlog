@@ -58,10 +58,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import eu.exerlog.app.data.network.ApiService
-import eu.exerlog.app.data.network.dto.FriendDto
-import eu.exerlog.app.data.network.dto.FriendRequestDto
+import eu.exerlog.app.data.network.dto.FriendshipDto
 import eu.exerlog.app.data.network.dto.PasskeyDto
-import eu.exerlog.app.data.network.dto.SendFriendRequestRequest
+import eu.exerlog.app.data.network.dto.SendFriendRequestBody
 import eu.exerlog.app.data.network.dto.UserResponse
 import eu.exerlog.app.data.network.dto.UserSearchResultDto
 import eu.exerlog.app.data.repository.AuthRepository
@@ -84,17 +83,20 @@ class ProfileViewModel @Inject constructor(
     private val _passkeys = MutableStateFlow<List<PasskeyDto>>(emptyList())
     val passkeys: StateFlow<List<PasskeyDto>> = _passkeys.asStateFlow()
 
-    private val _friends = MutableStateFlow<List<FriendDto>>(emptyList())
-    val friends: StateFlow<List<FriendDto>> = _friends.asStateFlow()
+    private val _friends = MutableStateFlow<List<FriendshipDto>>(emptyList())
+    val friends: StateFlow<List<FriendshipDto>> = _friends.asStateFlow()
 
-    private val _requests = MutableStateFlow<List<FriendRequestDto>>(emptyList())
-    val requests: StateFlow<List<FriendRequestDto>> = _requests.asStateFlow()
+    private val _requests = MutableStateFlow<List<FriendshipDto>>(emptyList())
+    val requests: StateFlow<List<FriendshipDto>> = _requests.asStateFlow()
 
     private val _searchResults = MutableStateFlow<List<UserSearchResultDto>>(emptyList())
     val searchResults: StateFlow<List<UserSearchResultDto>> = _searchResults.asStateFlow()
 
     private val _passkeyRegisterOptions = MutableStateFlow<String?>(null)
     val passkeyRegisterOptions: StateFlow<String?> = _passkeyRegisterOptions.asStateFlow()
+
+    private val _passkeyAddError = MutableStateFlow<String?>(null)
+    val passkeyAddError: StateFlow<String?> = _passkeyAddError.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -133,21 +135,25 @@ class ProfileViewModel @Inject constructor(
 
     fun startAddPasskey() {
         viewModelScope.launch {
+            _passkeyAddError.value = null
             try {
                 val body = apiService.getPasskeyRegisterOptions()
                 _passkeyRegisterOptions.value = body.string()
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                _passkeyAddError.value = e.message ?: "Failed to start passkey registration"
+            }
         }
     }
 
     fun clearPasskeyRegisterOptions() { _passkeyRegisterOptions.value = null }
 
-    fun finishAddPasskey(credentialJson: String) {
+    fun finishAddPasskey(credentialJson: String, deviceName: String?) {
         viewModelScope.launch {
-            try {
-                authRepository.verifyPasskeyRegister(credentialJson, null)
-                _passkeys.value = apiService.listPasskeys()
-            } catch (_: Exception) {}
+            val result = authRepository.verifyPasskeyRegister(credentialJson, deviceName?.trim()?.ifBlank { null })
+            result.fold(
+                onSuccess = { _passkeys.value = apiService.listPasskeys() },
+                onFailure = { _passkeyAddError.value = it.message ?: "Failed to save passkey" }
+            )
         }
     }
 
@@ -166,9 +172,9 @@ class ProfileViewModel @Inject constructor(
         }
     }
 
-    fun sendFriendRequest(userId: String) {
+    fun sendFriendRequest(email: String) {
         viewModelScope.launch {
-            try { apiService.sendFriendRequest(SendFriendRequestRequest(userId)) } catch (_: Exception) {}
+            try { apiService.sendFriendRequest(SendFriendRequestBody(email)) } catch (_: Exception) {}
         }
     }
 
@@ -217,6 +223,7 @@ fun ProfileScreen(
     val requests by viewModel.requests.collectAsStateWithLifecycle()
     val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
     val passkeyRegisterOptions by viewModel.passkeyRegisterOptions.collectAsStateWithLifecycle()
+    val passkeyAddError by viewModel.passkeyAddError.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -226,6 +233,7 @@ fun ProfileScreen(
     var showLogoutDialog by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var passkeyError by remember { mutableStateOf<String?>(null) }
+    var pendingCredentialJson by remember { mutableStateOf<String?>(null) }
 
     // Trigger passkey registration flow when options arrive
     LaunchedEffect(passkeyRegisterOptions) {
@@ -236,10 +244,9 @@ fun ProfileScreen(
                 val credentialManager = CredentialManager.create(context)
                 val request = CreatePublicKeyCredentialRequest(requestJson = options)
                 val result = credentialManager.createCredential(context, request)
-                viewModel.finishAddPasskey(
-                    (result as? androidx.credentials.CreatePublicKeyCredentialResponse)
-                        ?.registrationResponseJson ?: return@launch
-                )
+                val json = (result as? androidx.credentials.CreatePublicKeyCredentialResponse)
+                    ?.registrationResponseJson ?: return@launch
+                pendingCredentialJson = json
             } catch (e: CreateCredentialException) {
                 passkeyError = e.message ?: "Failed to add passkey"
             }
@@ -302,6 +309,10 @@ fun ProfileScreen(
                 Spacer(Modifier.height(4.dp))
                 if (passkeyError != null) {
                     Text(passkeyError!!, color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall)
+                }
+                if (passkeyAddError != null) {
+                    Text(passkeyAddError!!, color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodySmall)
                 }
             }
@@ -376,7 +387,7 @@ fun ProfileScreen(
 
             if (searchResults.isNotEmpty()) {
                 item { Text("Results", style = MaterialTheme.typography.labelMedium) }
-                items(searchResults) { user ->
+                items(searchResults) { result ->
                     Card(modifier = Modifier.fillMaxWidth(),
                         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
                         Row(
@@ -384,11 +395,11 @@ fun ProfileScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(user.displayName, style = MaterialTheme.typography.bodyMedium)
-                                Text(user.email, style = MaterialTheme.typography.bodySmall,
+                                Text(result.displayName, style = MaterialTheme.typography.bodyMedium)
+                                Text(result.email, style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            IconButton(onClick = { viewModel.sendFriendRequest(user.id) }) {
+                            IconButton(onClick = { viewModel.sendFriendRequest(result.email) }) {
                                 Icon(Icons.Default.PersonAdd, contentDescription = "Add friend")
                             }
                         }
@@ -410,8 +421,8 @@ fun ProfileScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(request.fromDisplayName, style = MaterialTheme.typography.bodyMedium)
-                                Text(request.fromEmail, style = MaterialTheme.typography.bodySmall,
+                                Text(request.friendDisplayName ?: "Unknown", style = MaterialTheme.typography.bodyMedium)
+                                Text(request.friendEmail ?: "", style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Button(onClick = { viewModel.acceptRequest(request.id) }) { Text("Accept") }
@@ -441,8 +452,8 @@ fun ProfileScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(friend.displayName, style = MaterialTheme.typography.bodyMedium)
-                                Text(friend.email, style = MaterialTheme.typography.bodySmall,
+                                Text(friend.friendDisplayName ?: "Unknown", style = MaterialTheme.typography.bodyMedium)
+                                Text(friend.friendEmail ?: "", style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             IconButton(onClick = { viewModel.removeFriend(friend.id) }) {
@@ -466,6 +477,16 @@ fun ProfileScreen(
                 Spacer(Modifier.height(24.dp))
             }
         }
+    }
+
+    if (pendingCredentialJson != null) {
+        PasskeyNameDialog(
+            onConfirm = { name ->
+                viewModel.finishAddPasskey(pendingCredentialJson!!, name)
+                pendingCredentialJson = null
+            },
+            onDismiss = { pendingCredentialJson = null }
+        )
     }
 
     if (showPasswordDialog) {
@@ -494,6 +515,35 @@ fun ProfileScreen(
             }
         )
     }
+}
+
+@Composable
+private fun PasskeyNameDialog(
+    onConfirm: (String?) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var name by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Name this passkey") },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("Device name (optional)") },
+                placeholder = { Text("e.g. iPhone, YubiKey 5") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        confirmButton = {
+            Button(onClick = { onConfirm(name.ifBlank { null }) }) { Text("Save") }
+        },
+        dismissButton = {
+            TextButton(onClick = { onConfirm(null) }) { Text("Skip") }
+        }
+    )
 }
 
 @Composable

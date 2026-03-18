@@ -8,8 +8,7 @@ import eu.exerlog.app.data.network.dto.ExerciseDto
 import eu.exerlog.app.data.network.dto.ExerciseHistoryItemDto
 import eu.exerlog.app.data.network.dto.ForgotPasswordRequest
 import eu.exerlog.app.data.network.dto.PasskeyLoginOptionsRequest
-import eu.exerlog.app.data.network.dto.FriendDto
-import eu.exerlog.app.data.network.dto.FriendRequestDto
+import eu.exerlog.app.data.network.dto.FriendshipDto
 import eu.exerlog.app.data.network.dto.LoginRequest
 import eu.exerlog.app.data.network.dto.LogoutRequest
 import eu.exerlog.app.data.network.dto.MuscleGroupDto
@@ -21,7 +20,7 @@ import eu.exerlog.app.data.network.dto.ProgrammeShareDto
 import eu.exerlog.app.data.network.dto.RefreshRequest
 import eu.exerlog.app.data.network.dto.RegisterRequest
 import eu.exerlog.app.data.network.dto.ResetPasswordRequest
-import eu.exerlog.app.data.network.dto.SendFriendRequestRequest
+import eu.exerlog.app.data.network.dto.SendFriendRequestBody
 import eu.exerlog.app.data.network.dto.ShareProgrammeRequest
 import eu.exerlog.app.data.network.dto.StartWorkoutRequest
 import eu.exerlog.app.data.network.dto.TokenResponse
@@ -213,23 +212,23 @@ interface ApiService {
     // ─── Social ───────────────────────────────────────────────────────────────
 
     @GET("v1/social/friends")
-    suspend fun getFriends(): List<FriendDto>
+    suspend fun getFriends(): List<FriendshipDto>
 
-    @GET("v1/social/friend-requests")
-    suspend fun getFriendRequests(): List<FriendRequestDto>
+    @GET("v1/social/friends/requests")
+    suspend fun getFriendRequests(): List<FriendshipDto>
 
-    @POST("v1/social/friend-requests")
-    suspend fun sendFriendRequest(@Body request: SendFriendRequestRequest): Response<Unit>
+    @POST("v1/social/friends/request")
+    suspend fun sendFriendRequest(@Body request: SendFriendRequestBody): Response<Unit>
 
-    @POST("v1/social/friend-requests/{requestId}/accept")
-    suspend fun acceptFriend(@Path("requestId") requestId: String): Response<Unit>
+    @POST("v1/social/friends/{id}/accept")
+    suspend fun acceptFriend(@Path("id") id: String): Response<Unit>
 
-    @POST("v1/social/friend-requests/{requestId}/decline")
-    suspend fun declineFriend(@Path("requestId") requestId: String): Response<Unit>
+    @POST("v1/social/friends/{id}/decline")
+    suspend fun declineFriend(@Path("id") id: String): Response<Unit>
 
-    @DELETE("v1/social/friends/{friendId}")
-    suspend fun removeFriend(@Path("friendId") friendId: String): Response<Unit>
+    @DELETE("v1/social/friends/{id}")
+    suspend fun removeFriend(@Path("id") id: String): Response<Unit>
 
-    @GET("v1/social/search")
-    suspend fun searchUsers(@Query("query") query: String): List<UserSearchResultDto>
+    @GET("v1/social/friends/search")
+    suspend fun searchUsers(@Query("q") query: String): List<UserSearchResultDto>
 }
