@@ -46,7 +46,14 @@ data class TokenResponse(
 
 @JsonClass(generateAdapter = true)
 data class PasskeyLoginOptionsRequest(
-    @Json(name = "email") val email: String
+    @Json(name = "email") val email: String?
+)
+
+@JsonClass(generateAdapter = true)
+data class PasskeyDto(
+    @Json(name = "id") val id: String,
+    @Json(name = "device_name") val deviceName: String?,
+    @Json(name = "created_at") val createdAt: String
 )
 
 @JsonClass(generateAdapter = true)

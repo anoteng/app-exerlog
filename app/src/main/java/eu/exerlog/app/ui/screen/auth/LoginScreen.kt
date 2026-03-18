@@ -202,11 +202,7 @@ fun LoginScreen(
         OutlinedButton(
             onClick = {
                 passkeyError = null
-                if (email.isBlank()) {
-                    passkeyError = "Enter your email above to sign in with a passkey"
-                } else {
-                    viewModel.getPasskeyLoginOptions(email)
-                }
+                viewModel.getPasskeyLoginOptions(email.ifBlank { null })
             },
             modifier = Modifier.fillMaxWidth(),
             enabled = passkeyOptionsState !is UiState.Loading && loginState !is UiState.Loading

@@ -76,10 +76,10 @@ class AuthViewModel @Inject constructor(
         }
     }
 
-    fun getPasskeyLoginOptions(email: String) {
+    fun getPasskeyLoginOptions(email: String? = null) {
         viewModelScope.launch {
             _passkeyLoginOptionsState.value = UiState.Loading
-            val result = authRepository.getPasskeyLoginOptions(email.trim())
+            val result = authRepository.getPasskeyLoginOptions(email?.trim()?.ifBlank { null })
             _passkeyLoginOptionsState.value = result.fold(
                 onSuccess = { UiState.Success(it) },
                 onFailure = { UiState.Error(it.message ?: "Failed to get passkey options") }

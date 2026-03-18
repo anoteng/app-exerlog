@@ -127,6 +127,7 @@ fun ActiveWorkoutScreen(
                     ExerciseBlockCard(
                         block = block,
                         suggestedWeightKg = block.suggestedWeightKg,
+                        weightIncrementKg = block.weightIncrementKg,
                         isCompleted = workoutState.isCompleted,
                         onAddSet = { viewModel.addSet(block.exerciseId) },
                         onRemoveExercise = { viewModel.removeExercise(block.exerciseId) },
@@ -219,6 +220,7 @@ fun ActiveWorkoutScreen(
 private fun ExerciseBlockCard(
     block: ExerciseBlock,
     suggestedWeightKg: Double?,
+    weightIncrementKg: Double,
     isCompleted: Boolean,
     onAddSet: () -> Unit,
     onRemoveExercise: () -> Unit,
@@ -277,12 +279,11 @@ private fun ExerciseBlockCard(
                 Text("", style = MaterialTheme.typography.labelSmall)
             }
 
-            // Set rows — key by set.id so WeightStepper/RepsStepper state resets
-            // cleanly when a pending set's tempId is replaced by the real server id.
             block.sets.forEach { set ->
                 androidx.compose.runtime.key(set.id) {
                     SetRow(
                         set = set,
+                        weightStep = weightIncrementKg,
                         onWeightChange = { kg -> onWeightChange(set.id, kg) },
                         onRepsChange = { reps -> onRepsChange(set.id, reps) },
                         onCheck = { onCheckSet(set.id) },

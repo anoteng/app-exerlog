@@ -22,7 +22,7 @@ interface AuthRepository {
     suspend fun register(email: String, displayName: String, password: String): Result<UserResponse>
     suspend fun logout()
     suspend fun refreshToken(): Result<TokenResponse>
-    suspend fun getPasskeyLoginOptions(email: String): Result<String>
+    suspend fun getPasskeyLoginOptions(email: String? = null): Result<String>
     suspend fun verifyPasskeyLogin(credentialJson: String): Result<Unit>
     suspend fun getPasskeyRegisterOptions(): Result<String>
     suspend fun verifyPasskeyRegister(credentialJson: String, deviceName: String?): Result<Unit>
@@ -93,7 +93,7 @@ class AuthRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun getPasskeyLoginOptions(email: String): Result<String> {
+    override suspend fun getPasskeyLoginOptions(email: String?): Result<String> {
         return try {
             val body = apiService.getPasskeyLoginOptions(PasskeyLoginOptionsRequest(email))
             Result.success(body.string())

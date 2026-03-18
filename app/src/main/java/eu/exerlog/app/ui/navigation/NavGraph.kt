@@ -3,8 +3,8 @@ package eu.exerlog.app.ui.navigation
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -30,7 +30,6 @@ import eu.exerlog.app.ui.screen.auth.LoginScreen
 import eu.exerlog.app.ui.screen.auth.RegisterScreen
 import eu.exerlog.app.ui.screen.exercise.ExerciseDetailScreen
 import eu.exerlog.app.ui.screen.exercise.ExerciseListScreen
-import eu.exerlog.app.ui.screen.friends.FriendsScreen
 import eu.exerlog.app.ui.screen.profile.ProfileScreen
 import eu.exerlog.app.ui.screen.programme.ProgrammeDetailScreen
 import eu.exerlog.app.ui.screen.programme.ProgrammeEditorScreen
@@ -84,7 +83,7 @@ val bottomNavItems = listOf(
     BottomNavItem("Workouts", Icons.Default.FitnessCenter, Screen.Workouts.route),
     BottomNavItem("Programmes", Icons.Default.List, Screen.Programmes.route),
     BottomNavItem("Exercises", Icons.Default.FitnessCenter, Screen.Exercises.route),
-    BottomNavItem("Friends", Icons.Default.Group, Screen.Friends.route)
+    BottomNavItem("Profile", Icons.Default.Person, Screen.Profile.route)
 )
 
 // ─── Root nav graph ───────────────────────────────────────────────────────────
@@ -282,11 +281,6 @@ fun MainGraph(onLogout: () -> Unit) {
             ) { backStackEntry ->
                 val id = backStackEntry.arguments?.getString("id") ?: return@composable
                 ExerciseDetailScreen(exerciseId = id, onBack = { navController.popBackStack() })
-            }
-
-            // Friends
-            composable(Screen.Friends.route) {
-                FriendsScreen()
             }
 
             // Profile

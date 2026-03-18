@@ -38,7 +38,9 @@ data class ExerciseBlock(
     val exerciseId: String,
     val exerciseName: String,
     val sets: List<SetUiModel>,
-    val suggestedWeightKg: Double? = null
+    val suggestedWeightKg: Double? = null,
+    val suggestedWeightsKg: List<Double> = emptyList(),
+    val weightIncrementKg: Double = 2.5
 )
 
 data class SetUiModel(
@@ -123,23 +125,34 @@ class ActiveWorkoutViewModel @Inject constructor(
     private fun fetchSuggestion(exerciseId: String) {
         viewModelScope.launch {
             exerciseRepository.getSuggestion(exerciseId).onSuccess { suggestion ->
-                val weight = if (suggestion.progressiveOverloadEnabled) {
-                    suggestion.suggestedWeightKg ?: suggestion.lastWeightKg
+                // Per-set weights (shifted pyramid). Fall back to single suggestion or last weight.
+                val perSetWeights = if (suggestion.progressiveOverloadEnabled) {
+                    suggestion.suggestedWeightsKg.filterNotNull().ifEmpty {
+                        listOfNotNull(suggestion.suggestedWeightKg ?: suggestion.lastWeightKg)
+                    }
                 } else {
-                    suggestion.lastWeightKg
+                    listOfNotNull(suggestion.lastWeightKg)
                 }
+                // Overall label weight = first set's suggestion
+                val labelWeight = perSetWeights.firstOrNull()
+
                 _workoutState.update { state ->
                     state.copy(
                         exerciseBlocks = state.exerciseBlocks.map { block ->
                             if (block.exerciseId == exerciseId) {
                                 block.copy(
-                                    suggestedWeightKg = weight,
-                                    // Backfill non-pending sets that have no weight yet
-                                    sets = if (weight != null) {
-                                        block.sets.map { s ->
-                                            if (s.weightKg == null && !s.isPending) s.copy(weightKg = weight) else s
+                                    suggestedWeightKg = labelWeight,
+                                    suggestedWeightsKg = perSetWeights,
+                                    weightIncrementKg = suggestion.weightIncrementKg,
+                                    // Backfill non-pending null-weight sets with per-set suggestion
+                                    sets = if (perSetWeights.isEmpty()) block.sets else {
+                                        block.sets.mapIndexed { index, s ->
+                                            if (s.weightKg == null && !s.isPending) {
+                                                val w = perSetWeights.getOrNull(index) ?: perSetWeights.last()
+                                                s.copy(weightKg = w)
+                                            } else s
                                         }
-                                    } else block.sets
+                                    }
                                 )
                             } else block
                         }
@@ -230,8 +243,14 @@ class ActiveWorkoutViewModel @Inject constructor(
         viewModelScope.launch {
             val block = _workoutState.value.exerciseBlocks.find { it.exerciseId == exerciseId }
             val nextSetNumber = (block?.sets?.maxOfOrNull { it.setNumber } ?: 0) + 1
-            // Pre-fill from last set's weight, falling back to suggestion for the first set
-            val prefillWeight = block?.sets?.lastOrNull()?.weightKg ?: block?.suggestedWeightKg
+            // Pre-fill from last set's weight (user may have edited it),
+            // then per-set suggestion for that position, then overall suggestion.
+            val setIndex = nextSetNumber - 1
+            val perSetSuggestion = block?.suggestedWeightsKg
+                ?.let { it.getOrNull(setIndex) ?: it.lastOrNull() }
+            val prefillWeight = block?.sets?.lastOrNull()?.weightKg
+                ?: perSetSuggestion
+                ?: block?.suggestedWeightKg
             val tempId = "pending_${System.currentTimeMillis()}"
             addSetLocally(
                 exerciseId,
@@ -249,7 +268,7 @@ class ActiveWorkoutViewModel @Inject constructor(
                 workoutId,
                 AddSetRequest(
                     exerciseId = exerciseId,
-                    repsCompleted = null,
+                    setNumber = nextSetNumber,
                     weightKg = prefillWeight,
                     isWarmup = false,
                     notes = null
@@ -262,12 +281,14 @@ class ActiveWorkoutViewModel @Inject constructor(
                         exerciseBlocks = state.exerciseBlocks.map { blk ->
                             if (blk.exerciseId == exerciseId) {
                                 blk.copy(
-                                    sets = blk.sets.map { s ->
+                                    sets = blk.sets.mapIndexed { index, s ->
                                         if (s.id == tempId) {
+                                            val perSet = blk.suggestedWeightsKg
+                                                .let { it.getOrNull(index) ?: it.lastOrNull() }
                                             s.copy(
                                                 id = dto.id,
                                                 isPending = false,
-                                                weightKg = s.weightKg ?: blk.suggestedWeightKg
+                                                weightKg = s.weightKg ?: perSet ?: blk.suggestedWeightKg
                                             )
                                         } else s
                                     }

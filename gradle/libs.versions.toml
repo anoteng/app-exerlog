@@ -1,4 +1,5 @@
 [versions]
+acra = "5.11.1"
 agp = "8.7.0"
 kotlin = "2.1.0"
 ksp = "2.1.0-1.0.29"
@@ -90,6 +91,10 @@ coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coi
 # Credentials (passkeys)
 credentials = { group = "androidx.credentials", name = "credentials", version.ref = "credentials" }
 credentials-play-services-auth = { group = "androidx.credentials", name = "credentials-play-services-auth", version.ref = "credentials" }
+
+# ACRA
+acra-core = { group = "ch.acra", name = "acra-core", version.ref = "acra" }
+acra-http = { group = "ch.acra", name = "acra-http", version.ref = "acra" }
 
 # Core
 core-ktx = { group = "androidx.core", name = "core-ktx", version = "1.15.0" }

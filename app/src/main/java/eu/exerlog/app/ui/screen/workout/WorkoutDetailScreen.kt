@@ -1,12 +1,16 @@
 package eu.exerlog.app.ui.screen.workout
 
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -14,7 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -23,8 +26,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -52,7 +58,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 
@@ -74,12 +82,26 @@ class WorkoutDetailViewModel @Inject constructor(
     private val _sets = MutableStateFlow<List<WorkoutSetEntity>>(emptyList())
     val sets: StateFlow<List<WorkoutSetEntity>> = _sets.asStateFlow()
 
+    private val _timeSaved = MutableStateFlow(false)
+    val timeSaved: StateFlow<Boolean> = _timeSaved.asStateFlow()
+
     fun deleteWorkout() {
         viewModelScope.launch {
             workoutRepository.deleteWorkout(workoutId)
             _deleted.value = true
         }
     }
+
+    fun updateTimes(startedAt: String, completedAt: String?) {
+        viewModelScope.launch {
+            workoutRepository.updateWorkout(workoutId, null, completedAt, startedAt).onSuccess {
+                _workout.value = workoutRepository.getWorkout(workoutId)
+                _timeSaved.value = true
+            }
+        }
+    }
+
+    fun clearTimeSaved() { _timeSaved.value = false }
 
     init {
         workoutSetDao.getByWorkoutId(workoutId)
@@ -103,7 +125,9 @@ fun WorkoutDetailScreen(
     val workout by viewModel.workout.collectAsStateWithLifecycle()
     val sets by viewModel.sets.collectAsStateWithLifecycle()
     val deleted by viewModel.deleted.collectAsStateWithLifecycle()
+    val timeSaved by viewModel.timeSaved.collectAsStateWithLifecycle()
     var showDeleteDialog by remember { mutableStateOf(false) }
+    var showEditTimeDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(deleted) {
         if (deleted) onBack()
@@ -135,6 +159,9 @@ fun WorkoutDetailScreen(
                     }
                 },
                 actions = {
+                    TextButton(onClick = { showEditTimeDialog = true }) {
+                        Text("Edit time")
+                    }
                     IconButton(onClick = { showDeleteDialog = true }) {
                         Icon(Icons.Default.Delete, contentDescription = "Delete workout")
                     }
@@ -182,6 +209,14 @@ fun WorkoutDetailScreen(
                         Text("Duration: $duration", style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    if (timeSaved) {
+                        Text("Time saved.", style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary)
+                        LaunchedEffect(Unit) {
+                            kotlinx.coroutines.delay(2000)
+                            viewModel.clearTimeSaved()
+                        }
+                    }
                 }
 
                 items(grouped.entries.toList()) { (key, exerciseSets) ->
@@ -218,4 +253,86 @@ fun WorkoutDetailScreen(
             }
         }
     }
+
+    if (showEditTimeDialog && wo != null) {
+        EditTimeDialog(
+            startedAt = wo.startedAt,
+            completedAt = wo.completedAt,
+            onDismiss = { showEditTimeDialog = false },
+            onSave = { newStarted, newCompleted ->
+                viewModel.updateTimes(newStarted, newCompleted)
+                showEditTimeDialog = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun EditTimeDialog(
+    startedAt: String,
+    completedAt: String?,
+    onDismiss: () -> Unit,
+    onSave: (startedAt: String, completedAt: String?) -> Unit
+) {
+    val context = LocalContext.current
+    val zone = ZoneId.systemDefault()
+    val isoFmt = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss").withZone(ZoneOffset.UTC)
+    val displayFmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+
+    var startLdt by remember {
+        mutableStateOf(LocalDateTime.ofInstant(DateUtils.parseUtc(startedAt), zone))
+    }
+    var endLdt by remember {
+        mutableStateOf(completedAt?.let { LocalDateTime.ofInstant(DateUtils.parseUtc(it), zone) })
+    }
+
+    fun pickDateTime(initial: LocalDateTime, onResult: (LocalDateTime) -> Unit) {
+        DatePickerDialog(context, { _, y, m, d ->
+            TimePickerDialog(context, { _, h, min ->
+                onResult(LocalDateTime.of(y, m + 1, d, h, min))
+            }, initial.hour, initial.minute, true).show()
+        }, initial.year, initial.monthValue - 1, initial.dayOfMonth).show()
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Edit workout time") },
+        text = {
+            Column {
+                Text(
+                    "Use this if you forgot your phone and logged the workout later.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(16.dp))
+                Text("Start", style = MaterialTheme.typography.labelMedium)
+                OutlinedButton(
+                    onClick = { pickDateTime(startLdt) { startLdt = it } },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(startLdt.format(displayFmt))
+                }
+                if (endLdt != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("End", style = MaterialTheme.typography.labelMedium)
+                    OutlinedButton(
+                        onClick = { pickDateTime(endLdt!!) { endLdt = it } },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(endLdt!!.format(displayFmt))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val newStarted = isoFmt.format(startLdt.atZone(zone).toInstant())
+                val newCompleted = endLdt?.let { isoFmt.format(it.atZone(zone).toInstant()) }
+                onSave(newStarted, newCompleted)
+            }) { Text("Save") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
 }

@@ -30,11 +30,8 @@ fun WeightStepper(
     step: Double = 2.5,
     modifier: Modifier = Modifier
 ) {
-    // Stable state — never recreated, so onClick lambdas always see the current value
     var textValue by remember { mutableStateOf(if (value != null) formatDouble(value) else "") }
 
-    // Fill the field when a suggestion arrives for a blank set.
-    // Never override user input (non-empty field).
     LaunchedEffect(value) {
         if (textValue.isEmpty() && value != null) {
             textValue = formatDouble(value)
@@ -140,6 +137,8 @@ private fun formatDouble(value: Double): String {
     return if (value == value.toLong().toDouble()) {
         value.toLong().toString()
     } else {
-        "%.1f".format(value)
+        // Locale.US ensures '.' as decimal separator regardless of device locale.
+        // toDoubleOrNull() only accepts '.', so formatting must match.
+        String.format(java.util.Locale.US, "%.1f", value)
     }
 }

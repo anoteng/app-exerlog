@@ -38,13 +38,15 @@ data class StartWorkoutRequest(
 @JsonClass(generateAdapter = true)
 data class UpdateWorkoutRequest(
     @Json(name = "notes") val notes: String?,
+    @Json(name = "started_at") val startedAt: String? = null,
     @Json(name = "completed_at") val completedAt: String?
 )
 
 @JsonClass(generateAdapter = true)
 data class AddSetRequest(
     @Json(name = "exercise_id") val exerciseId: String,
-    @Json(name = "reps_completed") val repsCompleted: Int?,
+    @Json(name = "set_number") val setNumber: Int,
+    @Json(name = "reps_completed") val repsCompleted: Int = 0,
     @Json(name = "weight_kg") val weightKg: Double?,
     @Json(name = "is_warmup") val isWarmup: Boolean,
     @Json(name = "notes") val notes: String?
@@ -73,7 +75,7 @@ data class WeightSuggestionDto(
     @Json(name = "last_weight_kg") val lastWeightKg: Double?,
     @Json(name = "last_reps") val lastReps: Int?,
     @Json(name = "suggested_weight_kg") val suggestedWeightKg: Double?,
-    @Json(name = "suggested_weights_kg") val suggestedWeightsKg: List<Double> = emptyList(),
+    @Json(name = "suggested_weights_kg") val suggestedWeightsKg: List<Double?> = emptyList(),
     @Json(name = "progressive_overload_enabled") val progressiveOverloadEnabled: Boolean = false,
     @Json(name = "last_workout_date") val lastWorkoutDate: String? = null,
     @Json(name = "weight_increment_kg") val weightIncrementKg: Double = 2.5

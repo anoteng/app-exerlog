@@ -27,6 +27,7 @@ import eu.exerlog.app.data.network.dto.StartWorkoutRequest
 import eu.exerlog.app.data.network.dto.TokenResponse
 import eu.exerlog.app.data.network.dto.UpdateSetRequest
 import eu.exerlog.app.data.network.dto.UpdateWorkoutRequest
+import eu.exerlog.app.data.network.dto.PasskeyDto
 import eu.exerlog.app.data.network.dto.UserResponse
 import eu.exerlog.app.data.network.dto.UserSearchResultDto
 import eu.exerlog.app.data.network.dto.WeightSuggestionDto
@@ -88,6 +89,12 @@ interface ApiService {
 
     @POST("v1/users/me/change-password")
     suspend fun changePassword(@Body body: Map<String, String>): Response<Unit>
+
+    @GET("v1/users/me/passkeys")
+    suspend fun listPasskeys(): List<PasskeyDto>
+
+    @DELETE("v1/users/me/passkeys/{id}")
+    suspend fun deletePasskey(@Path("id") id: String): Response<Unit>
 
     // ─── Exercises ────────────────────────────────────────────────────────────
 
@@ -169,7 +176,7 @@ interface ApiService {
     @DELETE("v1/workouts/{id}")
     suspend fun deleteWorkout(@Path("id") id: String): Response<Unit>
 
-    @POST("v1/workouts/{id}/sets/")
+    @POST("v1/workouts/{id}/sets")
     suspend fun addSet(
         @Path("id") workoutId: String,
         @Body request: AddSetRequest
@@ -194,7 +201,7 @@ interface ApiService {
         @Path("exerciseId") exerciseId: String
     ): Response<Unit>
 
-    @GET("v1/workouts/suggestion/{exerciseId}")
+    @GET("v1/workouts/suggestions/{exerciseId}")
     suspend fun getSuggestion(@Path("exerciseId") exerciseId: String): WeightSuggestionDto
 
     @GET("v1/workouts/history/{exerciseId}")

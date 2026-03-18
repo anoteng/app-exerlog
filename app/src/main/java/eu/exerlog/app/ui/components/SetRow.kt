@@ -23,6 +23,7 @@ import eu.exerlog.app.ui.viewmodel.SetUiModel
 @Composable
 fun SetRow(
     set: SetUiModel,
+    weightStep: Double = 2.5,
     onWeightChange: (Double) -> Unit,
     onRepsChange: (Int) -> Unit,
     onCheck: () -> Unit,
@@ -49,6 +50,7 @@ fun SetRow(
         WeightStepper(
             value = set.weightKg,
             onValueChange = onWeightChange,
+            step = weightStep,
             modifier = Modifier.weight(1f)
         )
 

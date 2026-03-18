@@ -22,7 +22,7 @@ interface WorkoutRepository {
     suspend fun getWorkout(id: String): WorkoutEntity?
     suspend fun fetchWorkoutWithSets(id: String): Result<Unit>
     suspend fun startWorkout(programmeId: String?): Result<WorkoutDto>
-    suspend fun updateWorkout(id: String, notes: String?, completedAt: String?): Result<WorkoutDto>
+    suspend fun updateWorkout(id: String, notes: String?, completedAt: String?, startedAt: String? = null): Result<WorkoutDto>
     suspend fun finishWorkout(id: String): Result<WorkoutDto>
     suspend fun addSet(workoutId: String, request: AddSetRequest): Result<WorkoutSetDto>
     suspend fun updateSet(workoutId: String, setId: String, request: UpdateSetRequest): Result<WorkoutSetDto>
@@ -87,17 +87,23 @@ class WorkoutRepositoryImpl @Inject constructor(
     override suspend fun updateWorkout(
         id: String,
         notes: String?,
-        completedAt: String?
+        completedAt: String?,
+        startedAt: String?
     ): Result<WorkoutDto> {
         return try {
-            val dto = apiService.updateWorkout(id, UpdateWorkoutRequest(notes, completedAt))
+            val dto = apiService.updateWorkout(id, UpdateWorkoutRequest(notes, startedAt, completedAt))
             workoutDao.insert(dto.toEntity())
             Result.success(dto)
         } catch (e: Exception) {
             // Update locally and mark pending sync
             val existing = workoutDao.getById(id)
             if (existing != null) {
-                workoutDao.update(existing.copy(notes = notes, completedAt = completedAt, pendingSync = true))
+                workoutDao.update(existing.copy(
+                    notes = notes,
+                    startedAt = startedAt ?: existing.startedAt,
+                    completedAt = completedAt,
+                    pendingSync = true
+                ))
             }
             Result.failure(e)
         }
@@ -172,7 +178,7 @@ class WorkoutRepositoryImpl @Inject constructor(
             try {
                 apiService.updateWorkout(
                     workout.id,
-                    UpdateWorkoutRequest(workout.notes, workout.completedAt)
+                    UpdateWorkoutRequest(workout.notes, workout.startedAt, workout.completedAt)
                 )
                 workoutDao.update(workout.copy(pendingSync = false))
             } catch (_: Exception) {
